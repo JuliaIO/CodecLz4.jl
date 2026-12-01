@@ -24,26 +24,16 @@ function check_initialized(stream::Ptr{LZ4_streamDecode_t})
 end
 
 """
-    LZ4_compress_fast(src, dst, srcsize, dstcapacity=1)
+    LZ4_compress_fast(src, dst, srcsize, dstcapacity, acceleration=1)
 
-Compresses `srcsize` bytes from buffer `src`
-into already allocated `dst` buffer of size `dstcapacity`.
-Compression is guaranteed to succeed if `dstcapacity` >= LZ4_compressBound(srcsize).
-It also runs faster, so it's a recommended setting.
-If the function cannot compress `src` into a limited `dst` budget,
-compression stops *immediately*, and the function result is zero.
-As a consequence, `dst` content is not valid.
+Compress `srcsize` bytes from `src` into `dst` as a single LZ4 block, and return the
+number of bytes written. `dst` must have room for `dstcapacity` bytes; compression
+always succeeds when `dstcapacity >= LZ4_compressBound(srcsize)`.
 
-Also allows to select an `acceleration` factor.
-The larger the acceleration value, the faster the algorithm, but also the lesser the compression.
-It's a trade-off. It can be fine tuned, with each successive value providing roughly +~3% to speed.
-Values <= 0 will be replaced by the default which is 1.
+Higher `acceleration` values compress faster but less. Values below 1 act as 1.
 
-This function never writes outside `dst` buffer, nor read outside `source` buffer.
-    srcsize : supported max value is LZ4_MAX_INPUT_VALUE
-    dstcapacity : full or partial size of buffer `dst` (which must be already allocated)
-
-Returns the number of bytes written into buffer `dst` (necessarily <= dstcapacity)
+`srcsize` can be at most `LZ4_MAX_INPUT_SIZE`.
+Throws an `LZ4Exception` if the output does not fit in `dstcapacity` bytes.
 """
 function LZ4_compress_fast(src, dst, srcsize, dstcapacity, acceleration=1)
     ret = @gcsafe_ccall liblz4.LZ4_compress_fast(src::Ptr{UInt8}, dst::Ptr{UInt8}, srcsize::Cint, dstcapacity::Cint, acceleration::Cint)::Cint
@@ -70,13 +60,8 @@ end
 """
     LZ4_compressBound(inputsize)
 
-Provides the maximum size that LZ4 compression may output in a "worst case" scenario (input data not compressible)
-This function is primarily useful for memory allocation purposes (destination buffer size).
-Macro LZ4_COMPRESSBOUND() is also provided for compilation-time evaluation (stack memory allocation for example).
-Note that LZ4_compress_default() compress faster when dest buffer size is >= LZ4_compressBound(srcsize)
-    inputsize  : max supported value is LZ4_MAX_INPUT_SIZE
-
-Returns maximum output size in a "worst case" scenario or 0, if input size is too large ( > LZ4_MAX_INPUT_SIZE)
+Return the maximum size of the LZ4 block produced by compressing `inputsize` bytes,
+or 0 if `inputsize` is larger than `LZ4_MAX_INPUT_SIZE`.
 """
 function LZ4_compressBound(inputsize)
     ccall((:LZ4_compressBound, liblz4), Cint, (Cint,), inputsize)
@@ -138,16 +123,12 @@ end
 """
     LZ4_decompress_safe(src, dst, cmpsize, dstcapacity)
 
-Decompresses `cmpsize` bytes from buffer `src` into `dst`.
-If destination buffer is not large enough, decoding will stop and output an error.
-If the source stream is detected malformed, the function will stop decoding and error.
-This function is protected against buffer overflow exploits, including malicious data packets.
-It never writes outside output buffer, nor reads outside input buffer.
+Decompress the LZ4 block in the first `cmpsize` bytes of `src` into `dst`, and return
+the number of bytes written. `cmpsize` must be the exact size of the compressed
+block, and `dst` must have room for `dstcapacity` bytes.
 
-cmpsize : is the exact complete size of the compressed block.
-dstcapacity : is the size of destination buffer, which must be already allocated.
-
-Returns the number of bytes decompressed into destination buffer (necessarily <= dstcapacity)
+Never reads or writes outside these bounds, even for malformed input.
+Throws an `LZ4Exception` if the block is malformed or does not fit in `dstcapacity` bytes.
 """
 function LZ4_decompress_safe(src, dst, cmpsize, dstcapacity)
     ret = @gcsafe_ccall liblz4.LZ4_decompress_safe(src::Ptr{UInt8}, dst::Ptr{UInt8}, cmpsize::Cint, dstcapacity::Cint)::Cint

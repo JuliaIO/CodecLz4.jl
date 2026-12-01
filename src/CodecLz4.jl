@@ -37,6 +37,16 @@ macro gcsafe_ccall(expr)
     end
 end
 
+# Shared by the docstrings of the block-stream codecs.
+const BLOCK_STREAM_WARNING = """
+!!! warning "Not recommended"
+    Do not use the block-stream codecs for new data. Their format is specific to
+    CodecLz4: no other LZ4 tool can read it, and each block's size is stored in
+    the byte order of the machine that wrote it. They are only kept for existing
+    data. Use [`LZ4FrameCompressor`](@ref) and [`LZ4FrameDecompressor`](@ref)
+    instead, which use the standard LZ4 frame format.
+"""
+
 include("headers/lz4frame.jl")
 include("headers/lz4.jl")
 include("headers/lz4hc.jl")

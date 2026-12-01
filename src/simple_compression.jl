@@ -2,6 +2,10 @@
     lz4_compress(input::Union{Vector{UInt8},Base.CodeUnits{UInt8}}, acceleration::Integer=0)
 
 Compresses `input` using LZ4_compress_fast. Returns a Vector{UInt8} of the compressed data.
+
+The output is a single raw LZ4 block, not an LZ4 frame. It cannot be read by
+[`LZ4FrameDecompressor`](@ref) or the `lz4` command line tool. Use [`lz4_decompress`](@ref)
+and keep track of the decompressed size yourself.
 """
 function lz4_compress(
     input::Union{Vector{UInt8},Base.CodeUnits{UInt8}},
@@ -22,6 +26,10 @@ end
     lz4_hc_compress(input::Union{Vector{UInt8},Base.CodeUnits{UInt8}}, compressionlevel::Integer=$LZ4HC_CLEVEL_DEFAULT)
 
 Compresses `input` using LZ4_compress_HC. Returns a Vector{UInt8} of the compressed data.
+
+The output is a single raw LZ4 block, not an LZ4 frame. It cannot be read by
+[`LZ4FrameDecompressor`](@ref) or the `lz4` command line tool. Use [`lz4_decompress`](@ref)
+and keep track of the decompressed size yourself.
 """
 function lz4_hc_compress(
     input::Union{Vector{UInt8},Base.CodeUnits{UInt8}},
@@ -44,6 +52,10 @@ end
 Decompresses `input` using LZ4_decompress_safe.
 `expected_size` must be equal to or larger than the expected decompressed size of the input or decompression will fail.
 Returns a Vector{UInt8} of the decompressed data.
+
+`input` must be a single raw LZ4 block, such as the output of [`lz4_compress`](@ref) or
+[`lz4_hc_compress`](@ref). LZ4 frames, such as the output of the `lz4` command line tool or
+[`LZ4FrameCompressor`](@ref), must be decompressed with [`LZ4FrameDecompressor`](@ref) instead.
 """
 function lz4_decompress(
     input::Union{Vector{UInt8},Base.CodeUnits{UInt8}},
