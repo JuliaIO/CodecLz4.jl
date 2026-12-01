@@ -2,7 +2,9 @@
      test_in = "Far out in the uncharted backwaters of the unfashionable end of the west-
  ern  spiral  arm  of  the  Galaxy  lies  a  small  unregarded  yellow  sun."
     test_size = convert(UInt, length(test_in))
-    version = CodecLz4.LZ4F_getVersion()
+    version = CodecLz4.LZ4F_VERSION
+    # A different version means an incompatible frame API: the bindings need updating.
+    @test CodecLz4.LZ4F_getVersion() == CodecLz4.LZ4F_VERSION
 
     @testset "Errors" begin
         no_error = UInt(0)
@@ -156,7 +158,7 @@
         @test bound > 0
 
         bufsize = bound + CodecLz4.LZ4F_HEADER_SIZE_MAX
-        buffer = Vector{UInt8}(undef, ceil(Int, bound / 8))
+        buffer = Vector{UInt8}(undef, bufsize)
 
         @test_nowarn result = CodecLz4.LZ4F_compressBegin(ctx[], buffer, bufsize, prefs)
 
@@ -203,7 +205,7 @@
         @test bound > 0
 
         bufsize = bound + CodecLz4.LZ4F_HEADER_SIZE_MAX
-        buffer = Vector{UInt8}(undef, ceil(Int, bound / 8))
+        buffer = Vector{UInt8}(undef, bufsize)
 
         @test_throws CodecLz4.LZ4Exception CodecLz4.LZ4F_compressBegin(ctx[], buffer, UInt(2), prefs)
         @test_throws CodecLz4.LZ4Exception CodecLz4.LZ4F_compressUpdate(ctx[], pointer(buffer), bufsize, pointer(test_in), test_size, C_NULL)
@@ -220,8 +222,10 @@
         offset = result
         @test_nowarn result = CodecLz4.LZ4F_compressUpdate(ctx[], pointer(buffer) + offset, bufsize - offset, pointer(test_in), test_size, C_NULL)
 
-        @test_throws CodecLz4.LZ4Exception CodecLz4.LZ4F_flush(ctx[], pointer(buffer), UInt(2), C_NULL)
-        @test_throws CodecLz4.LZ4Exception CodecLz4.LZ4F_compressEnd(ctx[], pointer(buffer), UInt(2), C_NULL)
+        # Since LZ4 v1.11, a small but nonzero capacity gives a partial flush
+        # instead of an error, but no capacity is still an error.
+        @test_throws CodecLz4.LZ4Exception CodecLz4.LZ4F_flush(ctx[], pointer(buffer), UInt(0), C_NULL)
+        @test_throws CodecLz4.LZ4Exception CodecLz4.LZ4F_compressEnd(ctx[], pointer(buffer), UInt(0), C_NULL)
 
         result = CodecLz4.LZ4F_freeCompressionContext(ctx[])
         @test !CodecLz4.LZ4F_isError(result)
@@ -249,7 +253,7 @@
         @test bound > 0
 
         bufsize = bound + CodecLz4.LZ4F_HEADER_SIZE_MAX
-        buffer = Vector{UInt8}(undef, ceil(Int, bound / 8))
+        buffer = Vector{UInt8}(undef, bufsize)
 
         @test_nowarn result = CodecLz4.LZ4F_compressBegin(ctx[], buffer, bufsize, prefs)
 
