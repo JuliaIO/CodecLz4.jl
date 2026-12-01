@@ -40,8 +40,10 @@ end
 """
     LZ4FastCompressor(; kwargs...)
 
-Creates an LZ4 compression codec.
+Create a block-stream compression codec using fast LZ4 compression.
+Decompress the output with [`LZ4SafeDecompressor`](@ref).
 
+$BLOCK_STREAM_WARNING
 # Keywords
 - `acceleration::Integer=0`: acceleration factor
 - `block_size::Integer=1024`: The size in bytes to encrypt into each block.
@@ -57,59 +59,36 @@ end
 const LZ4FastCompressorStream{S} = TranscodingStream{LZ4FastCompressor,S} where S<:IO
 
 """
-    LZ4FastCompressor(stream::IO; kwargs...)
+    LZ4FastCompressorStream(stream::IO; kwargs...)
 
-Creates an LZ4 compression stream. See `LZ4FastCompressor()` and `TranscodingStream()` for arguments.
-"""
+Create a block-stream compression stream using [`LZ4FastCompressor`](@ref).
+Keywords are passed to [`LZ4FastCompressor`](@ref) or `TranscodingStream`.
+
+$BLOCK_STREAM_WARNING"""
 function LZ4FastCompressorStream(stream::IO; kwargs...)
     x, y = splitkwargs(kwargs, (:acceleration, :block_size))
     return TranscodingStream(LZ4FastCompressor(; x...), stream; y...)
 end
 
-"""
-    TranscodingStreams.expectedsize(codec::Union{LZ4FastCompressor, LZ4HCCompressor}, input::Memory)
-
-Returns the expected size of the transcoded data.
-"""
 function TranscodingStreams.expectedsize(codec::LZ4FastCompressor, input::Memory)::Int
     max_compressed_size(length(input), codec.block_size)
 end
 
-"""
-   TranscodingStreams.minoutsize(codec::Union{LZ4FastCompressor, LZ4HCCompressor}, input::Memory)
-
-Returns the minimum output size of `process`.
-"""
 function TranscodingStreams.minoutsize(codec::LZ4FastCompressor, input::Memory)::Int
     LZ4_compressBound(length(input)) + CINT_SIZE
 end
 
-"""
-   TranscodingStreams.initialize(codec::LZ4FastCompressor)
-
-Initializes the LZ4 Compression Codec.
-"""
 function TranscodingStreams.initialize(codec::LZ4FastCompressor)::Nothing
     codec.streamptr = LZ4_createStream()
     nothing
 end
 
-"""
-    TranscodingStreams.finalize(codec::LZ4FastCompressor)
-
-Finalizes the LZ4 Compression Codec.
-"""
 function TranscodingStreams.finalize(codec::LZ4FastCompressor)::Nothing
     LZ4_freeStream(codec.streamptr)
     codec.streamptr = C_NULL
     nothing
 end
 
-"""
-    TranscodingStreams.startproc(codec::LZ4FastCompressor, mode::Symbol, error::Error)
-
-Starts processing with the codec
-"""
 function TranscodingStreams.startproc(
     codec::LZ4FastCompressor,
     mode::Symbol,
@@ -125,15 +104,8 @@ function TranscodingStreams.startproc(
     end
 end
 
-"""
-    TranscodingStreams.process(codec::LZ4FastCompressor, input::Memory, output::Memory, error::Error)
-
-Compresses the data from `input` and writes to `output`.
-The process follows the compression example from
-https://github.com/lz4/lz4/blob/dev/examples/blockStreaming_doubleBuffer.c
-wherein each block of encoded data is prefixed by the number of bytes contained in that block.
-Decoding can be done through the LZ4SafeDecompressor.
-"""
+# Follows https://github.com/lz4/lz4/blob/dev/examples/blockStreaming_doubleBuffer.c
+# Each compressed block is prefixed by its size in bytes.
 function TranscodingStreams.process(
     codec::LZ4FastCompressor,
     input::Memory,
@@ -178,8 +150,10 @@ end
 """
     LZ4SafeDecompressor(; kwargs...)
 
-Creates an LZ4 compression codec.
+Create a block-stream decompression codec, for data written by
+[`LZ4FastCompressor`](@ref) or [`LZ4HCCompressor`](@ref).
 
+$BLOCK_STREAM_WARNING
 # Keywords
 - `block_size::Integer=1024`: The size in bytes of unecrypted data contained in each block.
     Must match or exceed the compression `block_size` or decompression will fail.
@@ -193,57 +167,34 @@ const LZ4SafeDecompressorStream{S} = TranscodingStream{LZ4SafeDecompressor,S} wh
 """
     LZ4SafeDecompressorStream(stream::IO; kwargs...)
 
-Creates an LZ4 compression stream. See `LZ4SafeDecompressor()` and `TranscodingStream()` for arguments.
-"""
+Create a block-stream decompression stream using [`LZ4SafeDecompressor`](@ref).
+Keywords are passed to [`LZ4SafeDecompressor`](@ref) or `TranscodingStream`.
+
+$BLOCK_STREAM_WARNING"""
 function LZ4SafeDecompressorStream(stream::IO; kwargs...)
     x, y = splitkwargs(kwargs, (:block_size,))
     return TranscodingStream(LZ4SafeDecompressor(; x...), stream; y...)
 end
 
-"""
-    TranscodingStreams.expectedsize(codec::LZ4SafeDecompressor, input::Memory)
-
-Returns the expected size of the transcoded data.
-"""
 function TranscodingStreams.expectedsize(codec::LZ4SafeDecompressor, input::Memory)::Int
     max(length(input) * 2, codec.block_size)
 end
 
-"""
-   TranscodingStreams.minoutsize(codec::LZ4SafeDecompressor, input::Memory)
-
-Returns the minimum output size of `process`.
-"""
 function TranscodingStreams.minoutsize(codec::LZ4SafeDecompressor, input::Memory)::Int
     max(length(input) * 2, codec.block_size)
 end
 
-"""
-   TranscodingStreams.initialize(codec::LZ4SafeDecompressor)
-
-Initializes the LZ4 Compression Codec.
-"""
 function TranscodingStreams.initialize(codec::LZ4SafeDecompressor)::Nothing
     codec.streamptr = LZ4_createStreamDecode()
     nothing
 end
 
-"""
-    TranscodingStreams.finalize(codec::LZ4SafeDecompressor)
-
-Finalizes the LZ4SafeDecompression Codec.
-"""
 function TranscodingStreams.finalize(codec::LZ4SafeDecompressor)::Nothing
     LZ4_freeStreamDecode(codec.streamptr)
     codec.streamptr = C_NULL
     nothing
 end
 
-"""
-    TranscodingStreams.startproc(codec::LZ4SafeDecompressor, mode::Symbol, error::Error)
-
-Starts processing with the codec
-"""
 function TranscodingStreams.startproc(
     codec::LZ4SafeDecompressor,
     mode::Symbol,
@@ -259,14 +210,8 @@ function TranscodingStreams.startproc(
     end
 end
 
-"""
-    TranscodingStreams.process(codec::LZ4SafeDecompressor, input::Memory, output::Memory, error::Error)
-
-Compresses the data from `input` and writes to `output`.
-The process follows the decompression example from
-https://github.com/lz4/lz4/blob/dev/examples/blockStreaming_doubleBuffer.c
-and requires each block of encoded data to be prefixed by the number of bytes contained in that block.
-"""
+# Follows https://github.com/lz4/lz4/blob/dev/examples/blockStreaming_doubleBuffer.c
+# Decompresses one size-prefixed block per call.
 function TranscodingStreams.process(
     codec::LZ4SafeDecompressor,
     input::Memory,

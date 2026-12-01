@@ -6,6 +6,7 @@ makedocs(;
         "Home" => "index.md",
     ],
     sitename="CodecLz4.jl",
+    checkdocs=:exports,
     authors="Invenia Technical Computing Corporation",
 )
 

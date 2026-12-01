@@ -13,17 +13,20 @@ end
 """
     LZ4FrameCompressor(; kwargs...)
 
-Creates an LZ4 compression codec.
+Create an LZ4 frame compression codec.
+
+The output is the standard LZ4 frame format, readable by the `lz4` command line
+tool and [`LZ4FrameDecompressor`](@ref).
 
 # Keywords
-- `blocksizeid::BlockSizeID=default_size`: `max64KB`, `max256KB`, `max1MB`, or `max4MB` or `default_size`
-- `blockmode::BlockMode=block_linked`:  `block_linked` or `block_independent`
+- `blocksizeid::BlockSizeID=default_size`: `max64KB`, `max256KB`, `max1MB`, `max4MB`, or `default_size`
+- `blockmode::BlockMode=block_linked`: `block_linked` or `block_independent`
 - `contentchecksum::Bool=false`: if `true`, frame is terminated with a
-    32-bits checksum of decompressed data
-- `frametype::FrameType=normal_frame)`:  `normal_frame` or `skippable_frame`
-- `contentsize::Integer=0`: Size of uncompressed content (0 for unknown)
+    32-bit checksum of decompressed data
+- `frametype::FrameType=normal_frame`: `normal_frame` or `skippable_frame`
+- `contentsize::Integer=0`: size of uncompressed content (0 for unknown)
 - `blockchecksum::Bool=false`: if `true`, each block is followed by a
-    checksum of block's compressed data
+    checksum of the block's compressed data
 - `compressionlevel::Integer=0`: compression level (-1..12)
 - `autoflush::Bool=false`: always flush if `true`
 """
@@ -40,36 +43,23 @@ const LZ4FrameCompressorStream{S} = TranscodingStream{LZ4FrameCompressor,S} wher
 """
     LZ4FrameCompressorStream(stream::IO; kwargs...)
 
-Creates an LZ4 compression stream. See `LZ4FrameCompressor()` and `TranscodingStream()` for arguments.
+Create an LZ4 frame compression stream that writes compressed data to, or reads
+uncompressed data from, `stream`.
+Keywords are passed to [`LZ4FrameCompressor`](@ref) or `TranscodingStream`.
 """
 function LZ4FrameCompressorStream(stream::IO; kwargs...)
     x, y = splitkwargs(kwargs, (:blocksizeid, :blockmode, :contentchecksum, :blockchecksum, :frametype, :contentsize, :compressionlevel, :autoflush))
     return TranscodingStream(LZ4FrameCompressor(; x...), stream; y...)
 end
 
-"""
-    TranscodingStreams.expectedsize(codec::LZ4FrameCompressor, input::Memory)
-
-Returns the expected size of the transcoded data.
-"""
 function TranscodingStreams.expectedsize(codec::LZ4FrameCompressor, input::Memory)::Int
     LZ4F_compressBound(length(input), codec.prefs) + LZ4F_HEADER_SIZE_MAX + LZ4_FOOTER_SIZE
 end
 
-"""
-   TranscodingStreams.minoutsize(codec::LZ4FrameCompressor, input::Memory)
-
-Returns the minimum output size of `process`.
-"""
 function TranscodingStreams.minoutsize(codec::LZ4FrameCompressor, input::Memory)::Int
     LZ4F_compressBound(length(input), codec.prefs)
 end
 
-"""
-   TranscodingStreams.initialize(codec::LZ4FrameCompressor)
-
-Initializes the LZ4F Compression Codec.
-"""
 function TranscodingStreams.initialize(codec::LZ4FrameCompressor)::Nothing
     cctxPtr = Ref{Ptr{LZ4F_cctx}}(C_NULL)
     LZ4F_createCompressionContext(cctxPtr, LZ4F_getVersion())
@@ -77,23 +67,12 @@ function TranscodingStreams.initialize(codec::LZ4FrameCompressor)::Nothing
     nothing
 end
 
-"""
-    TranscodingStreams.finalize(codec::LZ4FrameCompressor)
-
-Finalizes the LZ4F Compression Codec.
-"""
 function TranscodingStreams.finalize(codec::LZ4FrameCompressor)::Nothing
     LZ4F_freeCompressionContext(codec.ctx)
     codec.ctx = C_NULL
     nothing
 end
 
-"""
-    TranscodingStreams.startproc(codec::LZ4FrameCompressor, mode::Symbol, error::Error)
-
-Starts processing with the codec
-Creates the LZ4F header to be written to the output.
-"""
 function TranscodingStreams.startproc(codec::LZ4FrameCompressor, mode::Symbol, error::Error)::Symbol
     try
         header = codec.header
@@ -108,13 +87,6 @@ function TranscodingStreams.startproc(codec::LZ4FrameCompressor, mode::Symbol, e
     end
 end
 
-"""
-    TranscodingStreams.process(codec::LZ4FrameCompressor, input::Memory, output::Memory, error::Error)
-
-Compresses the data from `input` and writes to `output`.
-The LZ4 compression algorithm may simply buffer the input data a full frame can be produced, so `data_written` may be 0.
-`flush()` may be used to force `output` to be written.
-"""
 function TranscodingStreams.process(codec::LZ4FrameCompressor, input::Memory, output::Memory, error::Error)::Tuple{Int,Int,Symbol}
     data_read = 0
     data_written = 0
@@ -153,7 +125,11 @@ end
 """
     LZ4FrameDecompressor()
 
-Creates an LZ4 decompression codec.
+Create an LZ4 frame decompression codec.
+
+Reads the standard LZ4 frame format, including data written by the `lz4` command
+line tool and [`LZ4FrameCompressor`](@ref). Concatenated frames are decompressed
+one after another.
 """
 function LZ4FrameDecompressor()
     dctx = Ptr{LZ4F_dctx}(C_NULL)
@@ -165,17 +141,13 @@ const LZ4FrameDecompressorStream{S} = TranscodingStream{LZ4FrameDecompressor,S} 
 """
     LZ4FrameDecompressorStream(stream::IO; kwargs...)
 
-Creates an LZ4 decompression stream. See `TranscodingStream()` for arguments.
+Create an LZ4 frame decompression stream that reads compressed data from, or writes
+decompressed data to, `stream`. Keywords are passed to `TranscodingStream`.
 """
 function LZ4FrameDecompressorStream(stream::IO; kwargs...)
     return TranscodingStream(LZ4FrameDecompressor(), stream; kwargs...)
 end
 
-"""
-    TranscodingStreams.initialize(codec::LZ4FrameDecompressor)
-
-Initializes the LZ4F Decompression Codec.
-"""
 function TranscodingStreams.initialize(codec::LZ4FrameDecompressor)::Nothing
     dctxPtr = Ref{Ptr{LZ4F_dctx}}(C_NULL)
     LZ4F_createDecompressionContext(dctxPtr, LZ4F_getVersion())
@@ -183,23 +155,12 @@ function TranscodingStreams.initialize(codec::LZ4FrameDecompressor)::Nothing
     nothing
 end
 
-"""
-    TranscodingStreams.finalize(codec::LZ4FrameDecompressor)
-
-Finalizes the LZ4F Decompression Codec.
-"""
 function TranscodingStreams.finalize(codec::LZ4FrameDecompressor)::Nothing
     LZ4F_freeDecompressionContext(codec.dctx)
     codec.dctx = C_NULL
     nothing
 end
 
-"""
-    TranscodingStreams.startproc(codec::LZ4FrameDecompressor, mode::Symbol, error::Error)
-
-Reset the decompression context before processing a new stream, including after
-rewinding or abandoning a partially decoded frame.
-"""
 function TranscodingStreams.startproc(codec::LZ4FrameDecompressor, mode::Symbol, error::Error)::Symbol
     try
         LZ4F_resetDecompressionContext(codec.dctx)
@@ -210,13 +171,6 @@ function TranscodingStreams.startproc(codec::LZ4FrameDecompressor, mode::Symbol,
     end
 end
 
-"""
-    TranscodingStreams.process(codec::LZ4FrameDecompressor, input::Memory, output::Memory, error::Error)
-
-Decompresses the data from `input` and writes to `output`.
-Invalid input is recorded in `error` and reported with `:error`. The codec retains
-its context for finalization or a subsequent reset with `startproc`.
-"""
 function TranscodingStreams.process(codec::LZ4FrameDecompressor, input::Memory, output::Memory, error::Error)::Tuple{Int,Int,Symbol}
     data_read = 0
     data_written = 0

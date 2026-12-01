@@ -35,8 +35,9 @@ end
 """
     LZ4HCCompressor(; kwargs...)
 
-Creates an LZ4 HC compression codec.
+Create a block-stream compression codec using LZ4 HC.
 
+$BLOCK_STREAM_WARNING
 # Keywords
 - `compressionlevel::Integer=$LZ4HC_CLEVEL_DEFAULT`: compression level
 - `block_size::Integer=1024`: The size in bytes to encrypt into each block. (Max 4MB)
@@ -62,58 +63,34 @@ const LZ4HCCompressorStream{S} = TranscodingStream{LZ4HCCompressor,S} where S<:I
 """
     LZ4HCCompressorStream(stream::IO; kwargs...)
 
-Creates an LZ4 HC compression stream.
-See `LZ4HCCompressorStream()` and `TranscodingStream()` for arguments.
-"""
+Create a block-stream compression stream using [`LZ4HCCompressor`](@ref).
+Keywords are passed to [`LZ4HCCompressor`](@ref) or `TranscodingStream`.
+
+$BLOCK_STREAM_WARNING"""
 function LZ4HCCompressorStream(stream::IO; kwargs...)
     x, y = splitkwargs(kwargs, (:compressionlevel, :block_size))
     return TranscodingStream(LZ4HCCompressor(; x...), stream; y...)
 end
 
-"""
-   TranscodingStreams.initialize(codec::LZ4HCCompressor)
-
-Initializes the LZ4 HC compression Codec.
-"""
 function TranscodingStreams.initialize(codec::LZ4HCCompressor)::Nothing
     codec.streamptr = LZ4_createStreamHC()
     nothing
 end
 
-"""
-    TranscodingStreams.expectedsize(codec::Union{LZ4FastCompressor, LZ4HCCompressor}, input::Memory)
-
-Returns the expected size of the transcoded data.
-"""
 function TranscodingStreams.expectedsize(codec::LZ4HCCompressor, input::Memory)::Int
     max_compressed_size(length(input), codec.block_size)
 end
 
-"""
-   TranscodingStreams.minoutsize(codec::Union{LZ4FastCompressor, LZ4HCCompressor}, input::Memory)
-
-Returns the minimum output size of `process`.
-"""
 function TranscodingStreams.minoutsize(codec::LZ4HCCompressor, input::Memory)::Int
     LZ4_compressBound(length(input)) + CINT_SIZE
 end
 
-"""
-    TranscodingStreams.finalize(codec::LZ4HCCompressor)
-
-Finalizes the LZHC Compression Codec.
-"""
 function TranscodingStreams.finalize(codec::LZ4HCCompressor)::Nothing
     LZ4_freeStreamHC(codec.streamptr)
     codec.streamptr = C_NULL
     nothing
 end
 
-"""
-    TranscodingStreams.startproc(codec::LZ4HCCompressor, mode::Symbol, error::Error)
-
-Starts processing with the codec
-"""
 function TranscodingStreams.startproc(
     codec::LZ4HCCompressor,
     mode::Symbol,
@@ -130,15 +107,6 @@ function TranscodingStreams.startproc(
     end
 end
 
-"""
-    TranscodingStreams.process(codec::LZ4HCCompressor, input::Memory, output::Memory, error::Error)
-
-Compresses the data from `input` and writes to `output`.
-The process follows the compression example from
-https://github.com/lz4/lz4/blob/dev/examples/HCStreaming_ringBuffer.c
-wherein each block of encoded data is prefixed by the number of bytes contained in that block.
-Decoding can be done through the LZ4SafeDecompressor.
-"""
 function TranscodingStreams.process(
     codec::LZ4HCCompressor,
     input::Memory,

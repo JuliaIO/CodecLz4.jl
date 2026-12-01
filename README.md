@@ -6,18 +6,22 @@
 [![CodeCov](https://codecov.io/gh/JuliaIO/CodecLz4.jl/branch/master/graph/badge.svg)](https://codecov.io/gh/JuliaIO/CodecLz4.jl)
 
 Provides transcoding codecs for compression and decompression with LZ4. Source: [LZ4](https://github.com/lz4/lz4)
-The compression algorithm is similar to the compression available through [Blosc.jl](https://github.com/stevengj/Blosc.jl), but uses the LZ4 Frame format as opposed to the standard LZ4 or LZ4_HC formats.
+The compression algorithm is similar to the compression available through [Blosc.jl](https://github.com/stevengj/Blosc.jl), but uses the LZ4 Frame format.
 
-Codecs for the standard LZ4 and LZ4_HC formats are also provided as `LZ4FastCompressor` and `LZ4HCCompressor`.
-These codecs follow the [LZ4 streaming examples](https://github.com/lz4/lz4/tree/master/examples),
-breaking the data into blocks and prepending each compressed block with a size.
-Data compressed with these codecs can be decompressed with `LZ4SafeDecompressor`.
-> [!CAUTION]
-> `LZ4FastCompressor` and `LZ4HCCompressor` output is not compatible with lz4frame and is platform dependent.
+For non-streaming use, where the whole input is already in memory, consider
+[ChunkCodecLibLz4](https://github.com/JuliaIO/ChunkCodecs.jl/tree/main/LibLz4) instead.
+It is designed for compressing and decompressing whole arrays in the LZ4 frame and block formats.
 
+Non-streaming functions for single raw LZ4 blocks are also included here via `lz4_compress`, `lz4_hc_compress`, and `lz4_decompress`.
 
-Non-streaming functions are included via `lz4_compress`, `lz4_hc_compress`, and `lz4_decompress`.
-These should work with most other standard lz4 implementations.
+A raw LZ4 block is not the LZ4 frame format, so these functions cannot read or write `.lz4` files or data from
+`LZ4FrameCompressor`, and vice versa.
+
+> [!WARNING]
+> Do not use `LZ4FastCompressor`, `LZ4HCCompressor`, or `LZ4SafeDecompressor` for new data.
+> They write a block-stream format that is specific to CodecLz4 and depends on the byte order
+> of the machine that wrote it, so no other LZ4 tool can read it.
+> They are only kept to read existing data. Use `LZ4FrameCompressor` and `LZ4FrameDecompressor` instead.
 
 ## Installation
 
