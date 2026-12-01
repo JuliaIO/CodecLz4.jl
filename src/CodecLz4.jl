@@ -22,7 +22,21 @@ end
 
 Base.showerror(io::IO, ex::LZ4Exception) = print(io, "$(ex.src): $(ex.msg)")
 
-include("gcsafe_ccall.jl")
+"""
+    @gcsafe_ccall lib.fn(arg::T, ...)::R
+
+Call a C function that does not call back into Julia, allowing the GC to run
+concurrently with it. Uses `@ccall gc_safe=true` on Julia 1.12 and later, and a
+plain `@ccall` on older versions.
+"""
+macro gcsafe_ccall(expr)
+    if VERSION >= v"1.12"
+        esc(:(Base.@ccall gc_safe = true $expr))
+    else
+        esc(:(Base.@ccall $expr))
+    end
+end
+
 include("headers/lz4frame.jl")
 include("headers/lz4.jl")
 include("headers/lz4hc.jl")
