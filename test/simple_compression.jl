@@ -16,9 +16,11 @@ test_in = b"""
     decomp = lz4_decompress(comp)
     @test decomp == test_in
 
-    huge_vector = rand(UInt8, CodecLz4.LZ4_MAX_INPUT_SIZE + 1)
-    @test_throws CodecLz4.LZ4Exception lz4_hc_compress(huge_vector)
-    @test_throws CodecLz4.LZ4Exception lz4_compress(huge_vector)
+    if Sys.WORD_SIZE == 64
+        huge_vector = rand(UInt8, CodecLz4.LZ4_MAX_INPUT_SIZE + 1)
+        @test_throws CodecLz4.LZ4Exception lz4_hc_compress(huge_vector)
+        @test_throws CodecLz4.LZ4Exception lz4_compress(huge_vector)
+    end
     @test_throws CodecLz4.LZ4Exception lz4_decompress(comp, floor(Int, length(test_in)/2))
     @test_throws CodecLz4.LZ4Exception lz4_decompress(test_in)
 end
