@@ -40,7 +40,7 @@ struct LZ4_streamDecode_t
 end
 
 # Constants
-const LZ4F_VERSION = 100
+const LZ4F_VERSION = Cuint(100)  # the frame API version these bindings are written for
 const LZ4F_HEADER_SIZE_MAX = 19
 
 # Block Size
