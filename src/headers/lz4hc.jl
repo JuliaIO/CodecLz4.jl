@@ -1,9 +1,9 @@
 # Julia wrapper for header: /usr/local/include/lz4hc.h
 # docstrings copied from /usr/local/include/lz4hc.h
 
-const LZ4HC_CLEVEL_MIN = 3
+const LZ4HC_CLEVEL_MIN = 2
 const LZ4HC_CLEVEL_DEFAULT = 9
-const LZ4HC_CLEVEL_OPT_MIN = 11
+const LZ4HC_CLEVEL_OPT_MIN = 10
 const LZ4HC_CLEVEL_MAX = 12
 
 function check_initialized(stream::Ptr{LZ4_streamHC_t})

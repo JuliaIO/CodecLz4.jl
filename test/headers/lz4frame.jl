@@ -6,6 +6,12 @@
     # A different version means an incompatible frame API: the bindings need updating.
     @test CodecLz4.LZ4F_getVersion() == CodecLz4.LZ4F_VERSION
 
+    @testset "State sizes" begin
+        @test sizeof(CodecLz4.LZ4_stream_t) == ccall((:LZ4_sizeofState, CodecLz4.liblz4), Cint, ())
+        @test sizeof(CodecLz4.LZ4_streamHC_t) == ccall((:LZ4_sizeofStateHC, CodecLz4.liblz4), Cint, ())
+        @test sizeof(CodecLz4.LZ4_streamDecode_t) == CodecLz4.LZ4_STREAMDECODE_MINSIZE
+    end
+
     @testset "Errors" begin
         no_error = UInt(0)
         @test !CodecLz4.LZ4F_isError(no_error)
