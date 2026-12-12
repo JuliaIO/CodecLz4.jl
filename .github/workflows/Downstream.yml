@@ -1,7 +1,7 @@
 name: Downstream
 on:
   push:
-    branches: [main]
+    branches: [master]
     tags: [v*]
   pull_request:
 
@@ -17,6 +17,18 @@ jobs:
           - "Caching"
           - "ClickHouse"
           - "Mera"
+    services:
+      clickhouse:
+        image: ${{ matrix.package == 'ClickHouse' && 'clickhouse/clickhouse-server:26.9' || '' }}
+        env:
+          CLICKHOUSE_SKIP_USER_SETUP: '1'
+        ports:
+          - '127.0.0.1:9000:9000'
+        options: >-
+          --health-cmd="clickhouse-client --query 'SELECT 1'"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
@@ -31,11 +43,14 @@ jobs:
           ENV["JULIA_PKG_PRECOMPILE_AUTO"]=0
           Pkg.Registry.update()
           Pkg.activate(;temp=true)
-          # force it to use this PR's version of the package
-          ENV["JULIA_PKG_DEVDIR"]= mktempdir()
-          Pkg.develop([
-            PackageSpec(path="."),
-            PackageSpec(name="${{ matrix.package }}"),
-          ])
+          downstream = "${{ matrix.package }}"
+          Pkg.develop(PackageSpec(path="."))
+          if downstream == "Arrow"
+              # Use the registered release with its compatible CategoricalArrays test dependency.
+              Pkg.add(downstream)
+          else
+              ENV["JULIA_PKG_DEVDIR"] = mktempdir()
+              Pkg.develop(PackageSpec(name=downstream))
+          end
           Pkg.update()
-          Pkg.test("${{ matrix.package }}")
+          Pkg.test(downstream)
