@@ -2,25 +2,9 @@
 # Automatically generated using Clang.jl wrap_c, version 0.0.0
 # docstrings copied from /usr/local/include/lz4frame.h
 
-###########################
- # PRIVATE DEFINITIONS : Do Not Export
- # Do not use these definitions.
- # They are exposed to allow static allocation of `LZ4_streamHC_t`.
- # Using these definitions makes the code vulnerable to potential API break when upgrading LZ4
-############################
-const LZ4HC_DICTIONARY_LOGSIZE = 17
-const LZ4HC_MAXD = 1 << LZ4HC_DICTIONARY_LOGSIZE
-const LZ4HC_MAXD_MASK = LZ4HC_MAXD - 1
-const LZ4HC_HASH_LOG = 15
-const LZ4HC_HASHTABLESIZE = 1 << LZ4HC_HASH_LOG
-const LZ4HC_HASH_MASK = LZ4HC_HASHTABLESIZE - 1
-const LZ4_STREAMHCSIZE = 4LZ4HC_HASHTABLESIZE + 2LZ4HC_MAXD + 56
-const LZ4_STREAMHCSIZE_SIZET = floor(Int, LZ4_STREAMHCSIZE / sizeof(Csize_t))
-
-struct LZ4_streamHC_t
-    table::NTuple{LZ4_STREAMHCSIZE_SIZET, Csize_t}
-end
-
+# Sizes of the LZ4 state types from lz4.h and lz4hc.h (LZ4 1.9 to 1.11).
+# The structs below are only used through pointers; their size matches the C
+# headers' `*_MINSIZE` macros, which LZ4 keeps stable across versions.
 const LZ4_MEMORY_USAGE = 14
 const LZ4_MAX_INPUT_SIZE = 0x7e000000
 
@@ -28,15 +12,27 @@ const LZ4_HASHLOG = LZ4_MEMORY_USAGE - 2
 const LZ4_HASHTABLESIZE = 1 << LZ4_MEMORY_USAGE
 const LZ4_HASH_SIZE_U32 = 1 << LZ4_HASHLOG
 
-const LZ4_STREAMDECODESIZE_U64 = 4
-const LZ4_STREAMSIZE_U64 =((1 << (LZ4_MEMORY_USAGE-3)) + 4)
+const LZ4_STREAM_MINSIZE = (1 << LZ4_MEMORY_USAGE) + 32
+const LZ4_STREAMDECODE_MINSIZE = 32
+
+const LZ4HC_DICTIONARY_LOGSIZE = 16
+const LZ4HC_MAXD = 1 << LZ4HC_DICTIONARY_LOGSIZE
+const LZ4HC_MAXD_MASK = LZ4HC_MAXD - 1
+const LZ4HC_HASH_LOG = 15
+const LZ4HC_HASHTABLESIZE = 1 << LZ4HC_HASH_LOG
+const LZ4HC_HASH_MASK = LZ4HC_HASHTABLESIZE - 1
+const LZ4_STREAMHC_MINSIZE = 262200
 
 struct LZ4_stream_t
-    table::NTuple{LZ4_STREAMSIZE_U64, Culonglong}
+    table::NTuple{LZ4_STREAM_MINSIZE ÷ sizeof(Culonglong), Culonglong}
 end
 
 struct LZ4_streamDecode_t
-    table::NTuple{LZ4_STREAMDECODESIZE_U64, Culonglong}
+    table::NTuple{LZ4_STREAMDECODE_MINSIZE ÷ sizeof(Culonglong), Culonglong}
+end
+
+struct LZ4_streamHC_t
+    table::NTuple{LZ4_STREAMHC_MINSIZE ÷ sizeof(Ptr{Cvoid}), Ptr{Cvoid}}
 end
 
 # Constants
@@ -112,60 +108,9 @@ function LZ4F_preferences_t(frame_info::LZ4F_frameInfo_t; compressionlevel::Inte
     LZ4F_preferences_t(frame_info, Cint(compressionlevel), Cuint(autoflush), (0,0,0,0))
 end
 
-struct LZ4F_CDict
-    dictContent::Ptr{Cvoid}
-    fastCtx::Ptr{LZ4_stream_t}
-    HCCtx::Ptr{LZ4_streamHC_t}
-end
-
-struct XXH32_state_t
-   total_len_32::Cuint
-   large_len::Cuint
-   v1::Cuint
-   v2::Cuint
-   v3::Cuint
-   v4::Cuint
-   mem32::NTuple{4,UInt32}
-   memsize::Cuint
-   reserved::Cuint
-end
-
-struct LZ4F_cctx
-    prefs::LZ4F_preferences_t
-    version::UInt32
-    cStage::UInt32
-    cdict::Ptr{LZ4F_CDict}
-    maxBlockSize::Csize_t
-    maxBufferSize::Csize_t
-    tmpBuff::Ptr{Cuchar}
-    tmpIn::Ptr{Cuchar}
-    tmpInSize::Csize_t
-    totalInSize::UInt64
-    xxh::XXH32_state_t
-    lz4CtxPtr::Ptr{Cvoid}
-    lz4CtxLevel::UInt32
-end
-
-struct LZ4F_dctx
-    frameInfo::LZ4F_frameInfo_t
-    version::UInt32
-    dStage::UInt32
-    frameRemainingSize::UInt64
-    maxBlockSize::Csize_t
-    maxBufferSize::Csize_t
-    tmpIn::Ptr{Cuchar}
-    tmpInSize::Csize_t
-    tmpInTarget::Csize_t
-    tmpOutBuffer::Ptr{Cuchar}
-    dict::Ptr{Cuchar}
-    dictSize::Csize_t
-    tmpOut::Ptr{Cuchar}
-    tmpOutSize::Csize_t
-    tmpOutStart::Csize_t
-    xxh::XXH32_state_t
-    blockChecksum::XXH32_state_t
-    header::NTuple{LZ4F_HEADER_SIZE_MAX, Cuchar}
-end
+# Opaque frame contexts (`LZ4F_cctx` and `LZ4F_dctx` in lz4frame.h), only used through pointers.
+mutable struct LZ4F_cctx end
+mutable struct LZ4F_dctx end
 
 function check_context_initialized(ctx::Ptr{LZ4F_cctx})
     if ctx == Ptr{LZ4F_cctx}(C_NULL)
