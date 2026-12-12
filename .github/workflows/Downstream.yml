@@ -23,7 +23,9 @@ jobs:
         env:
           CLICKHOUSE_SKIP_USER_SETUP: '1'
         ports:
+          # ClickHouse.jl connects to localhost, which can resolve to either address.
           - '127.0.0.1:9000:9000'
+          - '[::1]:9000:9000'
         options: >-
           --health-cmd="clickhouse-client --query 'SELECT 1'"
           --health-interval=5s
@@ -44,6 +46,11 @@ jobs:
           Pkg.Registry.update()
           Pkg.activate(;temp=true)
           downstream = "${{ matrix.package }}"
+          if downstream == "ClickHouse"
+              using Sockets
+              @info "ClickHouse test endpoint" address=getaddrinfo("localhost") port=9000
+              close(connect("localhost", 9000))
+          end
           Pkg.develop(PackageSpec(path="."))
           if downstream == "Arrow"
               # Use the registered release with its compatible CategoricalArrays test dependency.
